@@ -212,6 +212,10 @@ public class Test {
     }
 
     static void testLMDB() {
+        runTest("gated commit", () -> {
+            try { CommitGateTest.main(new String[0]); pass("Passed gated commit."); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        });
 
         System.err.println("Testing LMDB ...");
 

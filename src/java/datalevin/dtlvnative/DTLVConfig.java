@@ -15,7 +15,7 @@ import org.bytedeco.javacpp.tools.*;
                               "../../src/" },
                            // JavaCPP parses listed headers without following their includes.
                            include = { "dlmdb.h", "usearch.h", "dtlv_common.h",
-                                       "dtlv_storage.h", "dtlv_llama.h" },
+                                       "dtlv_storage.h", "dtlv_llama.h", "dtlv_commit_gate.hpp" },
                            linkpath = { "../../src/" }
                            ),
                 @Platform( // Windows

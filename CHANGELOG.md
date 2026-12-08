@@ -1,5 +1,9 @@
 # Change Log
 
+## 1.2.3
+### Added
+- Gated DLMDB write commits. The Java binding accepts a writer-thread callback after dirty pages are flushed and before the meta page is published. Throwing from the callback aborts the transaction and preserves the exception.
+
 ## 1.2.2
 ### Fixed
 - missing test file

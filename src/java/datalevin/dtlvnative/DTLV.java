@@ -1548,6 +1548,12 @@ public class DTLV extends datalevin.dtlvnative.DTLVConfig {
      */
     public static native int mdb_txn_commit(MDB_txn txn);
 
+    /** Run gate on the writer thread after the page flush and before publication.
+     * An exception aborts the commit and propagates to the caller. The transaction
+     * is consumed on return, including exceptional returns. */
+    @Name("dtlv_java_txn_commit")
+    public static native int mdb_txn_commit_gated(MDB_txn txn, @Raw(withEnv=true) Runnable gate);
+
     /**
      * \brief Abandon all the operations of the transaction instead of saving them.
      *
