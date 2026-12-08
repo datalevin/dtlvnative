@@ -96,13 +96,16 @@ PACKAGE_MANIFEST="$FIXTURE_DIR/release/crates/Cargo.toml"
 cargo test --manifest-path "$PACKAGE_MANIFEST" --workspace --all-features --offline
 cargo package --manifest-path "$PACKAGE_MANIFEST" --workspace --all-features --allow-dirty --offline
 # Exercise the deployed runtime directory in a fresh process, without Cargo.
-"$PYTHON" - "$DTLVNATIVE_NATIVE_DIR" "$FIXTURE_DIR/deployed" "$CARGO_TARGET_DIR" <<'PY'
+cargo test --manifest-path "$PACKAGE_MANIFEST" -p dtlvnative-sys --test runtimes \
+  --all-features --offline --no-run --message-format=json > "$FIXTURE_DIR/runtime-artifacts.jsonl"
+"$PYTHON" - "$DTLVNATIVE_NATIVE_DIR" "$FIXTURE_DIR/deployed" "$FIXTURE_DIR/runtime-artifacts.jsonl" <<'PY'
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tarfile
-archives, deployed, target = map(Path, sys.argv[1:])
+archives, deployed, artifacts = map(Path, sys.argv[1:])
 deployed.mkdir()
 for archive in archives.glob("*.tar.gz"):
     with tarfile.open(archive) as package:
@@ -111,10 +114,11 @@ for archive in archives.glob("*.tar.gz"):
                 assert entry.isfile() and Path(entry.name).name == entry.name
                 (deployed / entry.name).write_bytes(package.extractfile(entry).read())
 environment = dict(os.environ, DTLVNATIVE_RUNTIME_DIR=str(deployed))
-tests = [path for path in (target / "debug/deps").glob("runtimes-*")
-         if path.suffix == (".exe" if os.name == "nt" else "") and path.is_file()]
-assert tests, "Missing runtime integration test executable"
-for executable in tests:
-    subprocess.run([str(executable)], env=environment, check=True)
+messages = map(json.loads, artifacts.read_text().splitlines())
+tests = [msg["executable"] for msg in messages
+         if msg["reason"] == "compiler-artifact" and msg["target"]["name"] == "runtimes"
+         and "test" in msg["target"]["kind"] and msg.get("executable")]
+assert len(tests) == 1, f"Expected the runtime integration test executable, got {tests}"
+subprocess.run([tests[0]], env=environment, check=True)
 PY
 echo "Source crates build and package against prebuilt native artifacts."
