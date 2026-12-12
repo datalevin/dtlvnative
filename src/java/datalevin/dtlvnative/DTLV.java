@@ -320,6 +320,13 @@ public class DTLV extends datalevin.dtlvnative.DTLVConfig {
         }
     }
 
+    /** An ordered batch of exact key lookups. Release with {@link #mdb_key_batch_destroy}. */
+    @Opaque
+    public static class MDB_key_batch extends Pointer {
+        public MDB_key_batch() { super((Pointer) null); }
+        public MDB_key_batch(Pointer p) { super(p); }
+    }
+
     /**
      * \brief Generic structure used for passing keys and data in and out
      * of the database.
@@ -2177,6 +2184,33 @@ public class DTLV extends datalevin.dtlvnative.DTLVConfig {
      */
     public static native int mdb_cursor_get(MDB_cursor cursor, MDB_val key, MDB_val data,
             @Cast("MDB_cursor_op") int op);
+
+    /**
+     * Prepare exact lookups on a read-only cursor in database comparator order.
+     * The batch borrows the cursor, the read transaction, and the contiguous array
+     * of keys and their bytes. Keep the cursor and transaction open and retain
+     * the key array and its backing memory unchanged until destroying the batch.
+     * Keys may be null when count is zero. On failure, the output handle is null.
+     */
+    public static native int mdb_key_batch_create(@ByPtrPtr MDB_key_batch out, MDB_cursor cursor,
+            @Const MDB_val keys, @Cast("size_t") long count);
+
+    /**
+     * Advance to the next distinct matching key, skipping missing keys. Each
+     * output is optional. The key is the first input in its comparator-equal
+     * group, and data is the first stored value. The cursor can read duplicate
+     * values before the next call.
+     *
+     * The indices output points to count read-only, zero-based input positions in
+     * original order. The batch owns those indices until destruction.
+     * Pass {@code new SizeTPointer()} to receive the address, or null to omit it.
+     * Returns {@link #MDB_NOTFOUND} at exhaustion. Ignore outputs on any error.
+     */
+    public static native int mdb_key_batch_next(MDB_key_batch batch, MDB_val key, MDB_val data,
+            @Cast("const size_t**") @ByPtrPtr SizeTPointer indices, @Cast("size_t*") SizeTPointer count);
+
+    /** Free the batch and leave its cursor open. Accepts a null batch. */
+    public static native void mdb_key_batch_destroy(MDB_key_batch batch);
 
     /**
      * \brief Store by cursor.

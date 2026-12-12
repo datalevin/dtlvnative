@@ -4,10 +4,11 @@ lib_llama   := llama.cpp
 lib_dtlv    := libdtlv
 mtmd_static := $(firstword $(wildcard $(lib_llama)/build_release/tools/mtmd/libmtmd.a))
 vendor_hash_static := $(firstword $(wildcard $(lib_llama)/build_release/vendor/hash/libvendor-hash.a))
+vendor_wuffs_static := $(firstword $(wildcard $(lib_llama)/build_release/vendor/wuffs/libvendor-wuffs.a))
 libraries := $(lib_lmdb) $(lib_usearch) $(lib_llama) $(lib_dtlv)$(SOEXT)
 
 CPPFLAGS += -Illama.cpp/include -Illama.cpp/ggml/include -Illama.cpp/tools/mtmd
-LLAMA_LIB ?= -lmtmd -lvendor-hash -lllama -lggml -lggml-cpu -lggml-base
+LLAMA_LIB ?= -lmtmd -lvendor-hash -lvendor-wuffs -lllama -lggml -lggml-cpu -lggml-base
 DTLV_CFLAGS ?= -pthread -fPIC -O2 -Wall -g
 DTLV_OBJS := dtlv.o dtlv_llama.o
 
@@ -36,6 +37,11 @@ $(lib_llama):
 			exit 1; \
 		}
 		cp $(vendor_hash_static) ./libvendor-hash.a
+		test -n "$(vendor_wuffs_static)" || { \
+			echo "Missing $(lib_llama)/build_release/vendor/wuffs/libvendor-wuffs.a. Build llama.cpp with mtmd enabled before running make." >&2; \
+			exit 1; \
+		}
+		cp $(vendor_wuffs_static) ./libvendor-wuffs.a
 
 dtlv.o: dtlv.c dtlv_storage.h dtlv_common.h $(lib_lmdb)/dlmdb.h
 		$(CC) $(CPPFLAGS) $(DTLV_CFLAGS) -c $< -o $@

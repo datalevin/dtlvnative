@@ -224,7 +224,7 @@ if(DTLV_USE_LLAMA)
 
     add_subdirectory(${PROJECT_SOURCE_DIR}/llama.cpp llama_static_build)
 
-    foreach(target llama ggml ggml-base ggml-cpu mtmd vendor-hash)
+    foreach(target llama ggml ggml-base ggml-cpu mtmd vendor-hash vendor-wuffs)
         if(TARGET ${target})
             set_target_properties(${target} PROPERTIES
                 ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_INSTALL_PREFIX}

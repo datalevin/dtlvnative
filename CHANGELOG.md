@@ -1,5 +1,14 @@
 # Change Log
 
+## 1.2.5
+### Added
+- Expose DLMDB's sorted exact-key batch lookups in Java, including the original
+  request positions for each matching key.
+
+### Improved
+- Refresh DLMDB, llama.cpp, and USearch. DLMDB now reconstructs short keys and
+  duplicate values with fixed-size copies. USearch tracks its v2 branch.
+
 ## 1.2.4
 ### Fixed
 - Locate the packaged Rust runtime test through Cargo’s artifact metadata on newer toolchains. Includes the gated DLMDB commit binding introduced in 1.2.3.

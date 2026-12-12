@@ -5,6 +5,7 @@
 [submodule "usearch"]
 	path = src/usearch
 	url = https://github.com/unum-cloud/usearch.git
+	branch = main-v2
 [submodule "src/llama.cpp"]
 	path = src/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp.git

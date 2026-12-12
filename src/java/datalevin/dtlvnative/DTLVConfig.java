@@ -31,6 +31,7 @@ import org.bytedeco.javacpp.tools.*;
                               "dtlv",
                               "mtmd",
                               "vendor-hash",
+                              "vendor-wuffs",
                               "llama",
                               "ggml",
                               "ggml-cpu",

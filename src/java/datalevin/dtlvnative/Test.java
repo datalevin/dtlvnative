@@ -225,6 +225,7 @@ public class Test {
             catch (Exception e) { throw new RuntimeException(e); }
             pass("Passed prepared LMDB copy tests.");
         });
+        runTest("ordered key batches", Test::testKeyBatch);
         runTest("counted/prefix LMDB", Test::testLMDBCountedPrefix);
         runTest("rank-based list sample iterator", Test::testRankSampleIterator);
         runTest("key rank sample iterator", Test::testKeyRankSampleIterator);
@@ -233,6 +234,85 @@ public class Test {
         runTest("list value iterator bounds", Test::testListValIteratorBounds);
 
         pass("Passed LMDB tests.");
+    }
+
+    static void testKeyBatch() {
+        DTLV.MDB_env env = new DTLV.MDB_env();
+        expect(DTLV.mdb_env_create(env) == 0, "Failed to create key batch environment");
+        try (IntPointer dbi = new IntPointer(1);
+             IntPointer keyBytes = new IntPointer(1);
+             IntPointer valueBytes = new IntPointer(1);
+             IntPointer requests = new IntPointer(256, 7, 256, 99);
+             DTLV.MDB_val keys = new DTLV.MDB_val(4);
+             DTLV.MDB_val key = new DTLV.MDB_val();
+             DTLV.MDB_val value = new DTLV.MDB_val();
+             SizeTPointer count = new SizeTPointer(1)) {
+            expect(DTLV.mdb_env_set_mapsize(env, 16L << 20) == 0, "Failed to size key batch environment");
+            expect(DTLV.mdb_env_open(env, (String) null, DTLV.MDB_INMEMORY, 0600) == 0,
+                    "Failed to open key batch environment");
+            DTLV.MDB_txn txn = new DTLV.MDB_txn();
+            expect(DTLV.mdb_txn_begin(env, null, 0, txn) == 0, "Failed to begin key batch setup");
+            expect(DTLV.mdb_dbi_open(txn, (String) null, DTLV.MDB_INTEGERKEY | DTLV.MDB_DUPSORT, dbi) == 0,
+                    "Failed to open key batch database");
+            key.mv_size(Integer.BYTES).mv_data(keyBytes);
+            value.mv_size(Integer.BYTES).mv_data(valueBytes);
+            for (int[] record : new int[][] {{7, 70}, {256, 10}, {256, 11}}) {
+                keyBytes.put(record[0]);
+                valueBytes.put(record[1]);
+                expect(DTLV.mdb_put(txn, dbi.get(), key, value, 0) == 0, "Failed to populate key batch database");
+            }
+            expect(DTLV.mdb_txn_commit(txn) == 0, "Failed to commit key batch setup");
+
+            for (int i = 0; i < 4; i++) {
+                keys.position(i).mv_size(Integer.BYTES).mv_data(requests.getPointer(i));
+            }
+            keys.position(0);
+
+            expect(DTLV.mdb_txn_begin(env, null, DTLV.MDB_RDONLY, txn) == 0, "Failed to begin key batch read");
+            try {
+                DTLV.MDB_cursor cursor = new DTLV.MDB_cursor();
+                expect(DTLV.mdb_cursor_open(txn, dbi.get(), cursor) == 0, "Failed to open key batch cursor");
+                try {
+                    DTLV.MDB_key_batch batch = new DTLV.MDB_key_batch();
+                    SizeTPointer indices = new SizeTPointer();
+                    expect(DTLV.mdb_key_batch_create(batch, cursor, keys, 4) == 0, "Failed to create key batch");
+                    try {
+                        expect(DTLV.mdb_key_batch_next(batch, key, value, indices, count) == 0, "Missing key 7");
+                        expect(new IntPointer(key.mv_data()).get() == 7 && new IntPointer(value.mv_data()).get() == 70,
+                                "Unexpected first key batch result");
+                        expect(count.get() == 1 && indices.get() == 1, "Wrong input position for key 7");
+
+                        expect(DTLV.mdb_key_batch_next(batch, key, value, indices, count) == 0, "Missing key 256");
+                        expect(new IntPointer(key.mv_data()).get() == 256 && new IntPointer(value.mv_data()).get() == 10,
+                                "Unexpected second key batch result");
+                        expect(count.get() == 2 && indices.get(0) == 0 && indices.get(1) == 2,
+                                "Wrong input positions for key 256");
+                        expect(DTLV.mdb_cursor_get(cursor, key, value, DTLV.MDB_NEXT_DUP) == 0
+                                && new IntPointer(value.mv_data()).get() == 11, "Cursor did not retain duplicate position");
+                        expect(DTLV.mdb_key_batch_next(batch, null, null, null, null) == DTLV.MDB_NOTFOUND,
+                                "Key batch returned an unexpected match");
+                    } finally {
+                        DTLV.mdb_key_batch_destroy(batch);
+                        batch.setNull();
+                    }
+
+                    expect(DTLV.mdb_key_batch_create(batch, cursor, null, 0) == 0, "Failed to create empty key batch");
+                    try {
+                        expect(DTLV.mdb_key_batch_next(batch, null, null, null, null) == DTLV.MDB_NOTFOUND,
+                                "Empty key batch returned a match");
+                    } finally {
+                        DTLV.mdb_key_batch_destroy(batch);
+                    }
+                } finally {
+                    DTLV.mdb_cursor_close(cursor);
+                }
+            } finally {
+                DTLV.mdb_txn_abort(txn);
+            }
+        } finally {
+            DTLV.mdb_env_close(env);
+        }
+        pass("Passed ordered key batch tests.");
     }
 
     static void testLMDBCountedPrefix() {

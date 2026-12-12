@@ -1,7 +1,7 @@
 diff --git a/tools/mtmd/CMakeLists.txt b/tools/mtmd/CMakeLists.txt
 --- a/tools/mtmd/CMakeLists.txt
 +++ b/tools/mtmd/CMakeLists.txt
-@@ -89,7 +89,7 @@ set_target_properties(mtmd
+@@ -160,7 +160,7 @@
      PROPERTIES
      PRIVATE_HEADER debug/mtmd-debug.h)
  
@@ -9,8 +9,8 @@ diff --git a/tools/mtmd/CMakeLists.txt b/tools/mtmd/CMakeLists.txt
 +install(TARGETS mtmd LIBRARY ARCHIVE PUBLIC_HEADER)
  
  if (NOT MSVC)
-     # for stb_image.h and miniaudio.h
-@@ -103,7 +103,6 @@ endif()
+     # for miniaudio.h
+@@ -181,7 +181,6 @@
  
  if (TARGET BUILD_INFO)
      add_dependencies(mtmd        BUILD_INFO)
@@ -19,11 +19,10 @@ diff --git a/tools/mtmd/CMakeLists.txt b/tools/mtmd/CMakeLists.txt
  
  # if mtmd is linked against llama-common, we throw an error
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 9aed80133..2ae989341 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -15,6 +15,7 @@
- 
+@@ -17,6 +17,7 @@
+ #include <algorithm>
  #include <cinttypes>
  #include <cmath>
 +#include <cstdlib>
