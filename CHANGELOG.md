@@ -11,11 +11,14 @@
 
 ## 1.2.4
 ### Fixed
-- Locate the packaged Rust runtime test through Cargo’s artifact metadata on newer toolchains. Includes the gated DLMDB commit binding introduced in 1.2.3.
+- Locate the packaged Rust runtime test through Cargo’s artifact metadata on
+  newer toolchains. Includes the gated DLMDB commit binding introduced in 1.2.3.
 
 ## 1.2.3
 ### Added
-- Gated DLMDB write commits. The Java binding accepts a writer-thread callback after dirty pages are flushed and before the meta page is published. Throwing from the callback aborts the transaction and preserves the exception.
+- Gated DLMDB write commits. The Java binding accepts a writer-thread callback
+  after dirty pages are flushed and before the meta page is published. Throwing
+  from the callback aborts the transaction and preserves the exception.
 
 ## 1.2.2
 ### Fixed
