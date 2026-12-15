@@ -159,6 +159,13 @@ fn main() {
     if !components.is_empty() {
         let script = source.parent().unwrap().join("script/build-rust-runtimes");
         println!("cargo:rerun-if-changed={}", script.display());
+        if cfg!(target_os = "macos") {
+            println!(
+                "cargo:rerun-if-changed={}",
+                script.with_file_name("check-macos-target").display()
+            );
+            println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
+        }
         println!(
             "cargo:rerun-if-changed={}",
             script.with_file_name("native_patch.py").display()

@@ -90,12 +90,20 @@ jobs:
       - name: Install macOS build tools
         if: matrix.platform == 'macosx-arm64'
         run: |
-          for formula in leiningen libomp llvm cmake python; do
+          for formula in leiningen llvm cmake python; do
             if ! brew list --versions "$formula" >/dev/null 2>&1; then
               brew install "$formula"
             fi
           done
           echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
+
+      - name: Build OpenMP for the macOS release target
+        if: runner.os == 'macOS'
+        run: |
+          prefix="$RUNNER_TEMP/dtlvnative-libomp"
+          bash script/build-macos-libomp "$prefix"
+          python3 script/check-macos-target "$prefix/lib/libomp.dylib"
+          echo "LIBOMP_PREFIX=$prefix" >> "$GITHUB_ENV"
 
       - name: Install Linux build tools
         if: runner.os == 'Linux'
@@ -153,7 +161,7 @@ jobs:
           mkdir -p macosx-arm64/resources/datalevin/dtlvnative/macosx-arm64
 
           script/build-macos
-          cp src/*.dylib macosx-arm64/resources/datalevin/dtlvnative/macosx-arm64/
+          cp -f src/*.dylib macosx-arm64/resources/datalevin/dtlvnative/macosx-arm64/
 
           cd macosx-arm64
           lein deps
@@ -168,6 +176,7 @@ jobs:
 
           cd ../../../../..
           cp src/java/datalevin/dtlvnative/macosx-arm64/*.dylib macosx-arm64/resources/datalevin/dtlvnative/macosx-arm64/
+          python3 script/check-macos-target macosx-arm64/resources/datalevin/dtlvnative/macosx-arm64/*.dylib
 
           cd macosx-arm64
           lein run

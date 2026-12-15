@@ -90,6 +90,11 @@ if sys.platform == "darwin":
     args += [f"-DCMAKE_C_COMPILER={llvm / 'bin/clang'}", f"-DCMAKE_CXX_COMPILER={llvm / 'bin/clang++'}",
              f"-DCMAKE_OSX_SYSROOT={output('xcrun', '--show-sdk-path')}", f"-DCMAKE_PREFIX_PATH={omp}"]
     omp_library, omp_license = omp / "lib/libomp.dylib", omp / "LICENSE.TXT"
+    args.append(f"-DOpenMP_omp_LIBRARY={omp_library}")
+    for lang in ("C", "CXX"):
+        args += [f"-DOpenMP_{lang}_LIB_NAMES=omp", f"-DOpenMP_{lang}_INCLUDE_DIR={omp / 'include'}"]
+    if target := os.environ.get("MACOSX_DEPLOYMENT_TARGET"):
+        args.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={target}")
 elif sys.platform == "win32":
     args += ["-G", "Visual Studio 17 2022", "-A", "x64"]
     redist = Path(os.environ["VCToolsRedistDir"])
@@ -129,6 +134,9 @@ if sys.platform == "darwin":
                 run("install_name_tool", "-change", dependency, "@loader_path/libomp.dylib", library)
         run("codesign", "-f", "-s", "-", library)
     run("codesign", "-f", "-s", "-", RUNTIME / "libomp.dylib")
+    if os.environ.get("MACOSX_DEPLOYMENT_TARGET") and os.uname().machine == "arm64":
+        run(sys.executable, ROOT / "script/check-macos-target", RUNTIME / "libomp.dylib",
+            *(RUNTIME / f"libdtlvnative_{component}.dylib" for component in COMPONENTS))
 # Run dependency tests sequentially in separate directories: they share filenames.
 if "usearch" in COMPONENTS:
     for name in ["test_cpp", "test_c"]:

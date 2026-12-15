@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+prefix=${1:?Usage: build-macos-libomp INSTALL_PREFIX}
+: "${MACOSX_DEPLOYMENT_TARGET:?Set the minimum supported macOS version}"
+mkdir -p "$prefix"
+prefix=$(cd "$prefix" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+
+version=23.1.4
+source_dir="llvm-project-$version.src"
+curl --fail --location --retry 3 --output llvm.tar.xz \
+  "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$source_dir.tar.xz"
+echo "819ecf7351f1a66f76b2d701d8942faaf5faeb324cb90c9d5b090de142434bb2  llvm.tar.xz" | shasum -a 256 -c -
+tar -xf llvm.tar.xz "$source_dir"/{runtimes,openmp,cmake,llvm/cmake,llvm/include,third-party/unittest}
+
+cmake -S "$source_dir/runtimes" -B build \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" \
+  -DCMAKE_INSTALL_NAME_DIR="$prefix/lib" \
+  -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+  -DLLVM_ENABLE_RUNTIMES=openmp -DLLVM_INCLUDE_TESTS=OFF \
+  -DOPENMP_ENABLE_OMPT_TOOLS=OFF -DLIBOMP_INSTALL_ALIASES=OFF \
+  -DLIBOMP_HEADERS_INSTALL_PATH=include
+cmake --build build --target omp --parallel
+cmake --install build --component openmp
+cp "$source_dir/openmp/LICENSE.TXT" "$prefix/"

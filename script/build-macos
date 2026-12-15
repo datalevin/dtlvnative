@@ -45,8 +45,16 @@ if [ ! -x "${LLVM_PREFIX}/bin/clang" ]; then
 fi
 
 export PATH="${LLVM_PREFIX}/bin:$PATH"
-export LDFLAGS="${LDFLAGS:+$LDFLAGS }-L${LLVM_PREFIX}/lib -L${LIBOMP_PREFIX}/lib -L/opt/homebrew/opt/llvm/lib -L/opt/homebrew/opt/libomp/lib -L/usr/local/opt/llvm/lib -L/usr/local/opt/libomp/lib"
-export CPPFLAGS="${CPPFLAGS:+$CPPFLAGS }-I${LLVM_PREFIX}/include -I${LIBOMP_PREFIX}/include -I/opt/homebrew/opt/llvm/include -I/opt/homebrew/opt/libomp/include -I/usr/local/opt/llvm/include -I/usr/local/opt/libomp/include"
+export LDFLAGS="-L${LIBOMP_PREFIX}/lib -L${LLVM_PREFIX}/lib ${LDFLAGS:-}"
+export CPPFLAGS="-I${LIBOMP_PREFIX}/include -I${LLVM_PREFIX}/include ${CPPFLAGS:-}"
+
+omp_args=("-DOpenMP_omp_LIBRARY=$LIBOMP_PREFIX/lib/libomp.dylib")
+for lang in C CXX; do
+  omp_args+=("-DOpenMP_${lang}_LIB_NAMES=omp" "-DOpenMP_${lang}_INCLUDE_DIR=$LIBOMP_PREFIX/include")
+done
+if [ -n "${MACOSX_DEPLOYMENT_TARGET:-}" ]; then
+  omp_args+=("-DCMAKE_OSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET")
+fi
 
 # Get macOS SDK path for Homebrew LLVM
 SDKROOT="$(xcrun --show-sdk-path)"
@@ -54,8 +62,9 @@ SDKROOT="$(xcrun --show-sdk-path)"
 cmake \
     -D CMAKE_OSX_SYSROOT="${SDKROOT}" \
     -D CMAKE_BUILD_TYPE=Release \
-    -D CMAKE_C_COMPILER="$(brew --prefix llvm)/bin/clang" \
-    -D CMAKE_CXX_COMPILER="$(brew --prefix llvm)/bin/clang++" \
+    -D CMAKE_C_COMPILER="$LLVM_PREFIX/bin/clang" \
+    -D CMAKE_CXX_COMPILER="$LLVM_PREFIX/bin/clang++" \
+    "${omp_args[@]}" \
     ${SIMSIMD_X86_FLAGS:+$SIMSIMD_X86_FLAGS} \
     -D USEARCH_USE_FP16LIB=1 \
     -D USEARCH_USE_OPENMP=1 \
@@ -80,8 +89,9 @@ cmake \
     -D CMAKE_OSX_SYSROOT="${SDKROOT}" \
     -D CMAKE_BUILD_TYPE=Release \
     -D CMAKE_POSITION_INDEPENDENT_CODE=ON \
-    -D CMAKE_C_COMPILER="$(brew --prefix llvm)/bin/clang" \
-    -D CMAKE_CXX_COMPILER="$(brew --prefix llvm)/bin/clang++" \
+    -D CMAKE_C_COMPILER="$LLVM_PREFIX/bin/clang" \
+    -D CMAKE_CXX_COMPILER="$LLVM_PREFIX/bin/clang++" \
+    "${omp_args[@]}" \
     -D BUILD_SHARED_LIBS=OFF \
     -D LLAMA_OPENSSL=OFF \
     -D GGML_CPU=ON \
@@ -114,7 +124,7 @@ cmake --build build_release --config Release
 
 ## build lmdb and dtlv
 
-export OMP_LIB="-lomp"
+export OMP_LIB="\"$LIBOMP_PREFIX/lib/libomp.dylib\""
 export USEARCH_LIB="-Wl,-force_load,libusearch.a"
 
 cd ..
@@ -130,11 +140,19 @@ lmdb/libraries/liblmdb/mtest_copy
 
 # Bundle libomp so end users do not need Homebrew
 LIBOMP_DYLIB="${LIBOMP_PREFIX}/lib/libomp.dylib"
-CURRENT_LIBOMP_PATH="$(otool -L libdtlv.dylib | awk '/libomp/{print $1;exit}' || true)"
-if [ -n "${CURRENT_LIBOMP_PATH}" ] && [ "${CURRENT_LIBOMP_PATH}" != "@loader_path/libomp.dylib" ]; then
+CURRENT_LIBOMP_PATH="$(otool -L libdtlv.dylib | sed -n 's/^[[:space:]]*\(.*\/libomp\.dylib\) (compatibility version .*/\1/p')"
+if [ -z "$CURRENT_LIBOMP_PATH" ]; then
+    echo "libdtlv.dylib is missing its OpenMP dependency" >&2
+    exit 1
+fi
+if [ "${CURRENT_LIBOMP_PATH}" != "@loader_path/libomp.dylib" ]; then
     install_name_tool -change "${CURRENT_LIBOMP_PATH}" "@loader_path/libomp.dylib" libdtlv.dylib
 fi
-LIBOMP_SOURCE="${CURRENT_LIBOMP_PATH:-${LIBOMP_DYLIB}}"
-if [ -f "${LIBOMP_SOURCE}" ]; then
-    cp "${LIBOMP_SOURCE}" libomp.dylib
+cp -f "$LIBOMP_DYLIB" libomp.dylib
+chmod u+w libomp.dylib
+install_name_tool -id @rpath/libomp.dylib libomp.dylib
+codesign -f -s - libomp.dylib
+codesign -f -s - libdtlv.dylib
+if [ -n "${MACOSX_DEPLOYMENT_TARGET:-}" ] && [ "$(uname -m)" = arm64 ]; then
+    python3 "$ROOT_DIR/script/check-macos-target" libdtlv.dylib libomp.dylib
 fi

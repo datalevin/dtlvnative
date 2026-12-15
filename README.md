@@ -101,8 +101,20 @@ download instructions for macOS ARM64, then configure and start the service:
 
 The runner account needs Xcode Command Line Tools, Homebrew in `/opt/homebrew`,
 and `rustup` in `~/.cargo/bin`. The workflow installs missing Homebrew build
-dependencies and sets up Java and Rust. It targets macOS 14 even when the local
-Mac runs a newer OS. Keep the Mac awake while jobs run.
+dependencies and sets up Java and Rust. For macOS 14 releases it compiles LLVM's
+OpenMP runtime with the same deployment target as the JVM and Rust libraries.
+Both packages bundle that runtime. The workflow checks the minimum OS recorded
+in each ARM64 dynamic library before publication. Keep the Mac awake while jobs run.
+
+Run these commands to build and test with the release target on a local ARM64 Mac.
+
+```sh
+export MACOSX_DEPLOYMENT_TARGET=14.0
+export LIBOMP_PREFIX="$PWD/target/macos-libomp"
+bash script/build-macos-libomp "$LIBOMP_PREFIX"
+script/build-macos
+script/test-rust
+```
 
 ## Prepared LMDB copies (unreleased)
 
