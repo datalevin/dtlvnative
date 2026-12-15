@@ -23,6 +23,17 @@
 extern "C" {
 #endif
 
+  /* Older bundled DLMDB revisions can still apply the same deletion. */
+  static inline int dtlv_del_with_hint(MDB_txn *txn, MDB_dbi dbi,
+                                       MDB_val *key, MDB_val *data,
+                                       size_t replacement_size) {
+#ifdef MDB_HAS_DEL_WITH_HINT
+    return mdb_del_with_hint(txn, dbi, key, data, replacement_size);
+#else
+    return mdb_del(txn, dbi, key, data);
+#endif
+  }
+
   /**
    * Opaque structure for a iterator that iterates by keys only.
    */

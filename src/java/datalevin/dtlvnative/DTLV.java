@@ -2086,6 +2086,10 @@ public class DTLV extends datalevin.dtlvnative.DTLVConfig {
      */
     public static native int mdb_del(MDB_txn txn, @Cast("MDB_dbi") int dbi, MDB_val key, MDB_val data);
 
+    /** Delete one duplicate, hinting at the next value's encoded length. */
+    public static native int dtlv_del_with_hint(MDB_txn txn, @Cast("MDB_dbi") int dbi,
+            MDB_val key, MDB_val data, @Cast("size_t") long replacementSize);
+
     /**
      * \brief Create a cursor handle.
      *
