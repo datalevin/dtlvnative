@@ -1,5 +1,18 @@
 # Change Log
 
+## 1.2.6
+### Fixed
+- Preserve cursor positions when adding a second sorted duplicate. The writer
+  stays on the new value and existing cursors stay on the original value.
+- Build the bundled macOS ARM64 OpenMP runtime for macOS 14.0 in both the JVM
+  and Rust packages.
+### Improved
+- Refresh DLMDB to `bbfd5d0c2b` for AVE leaf rebalancing and faster prefix
+  metadata updates. Java callers can use `dtlv_del_with_hint` to retain space
+  when replacing an EAV duplicate.
+- Checksums for the rebuilt Rust native archives are in the release's
+  [SHA256SUMS](https://github.com/datalevin/dtlvnative/releases/download/1.2.6/SHA256SUMS).
+
 ## 1.2.5
 ### Added
 - Expose DLMDB's sorted exact-key batch lookups in Java, including the original
