@@ -1,5 +1,10 @@
 # Change Log
 
+## 1.2.7
+### Added
+- `dtlv_eav_projector_seek` binding to project selected attributes for an entity
+  in one JNI call.
+
 ## 1.2.6
 ### Fixed
 - Preserve cursor positions when adding a second sorted duplicate. The writer

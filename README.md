@@ -27,7 +27,7 @@ Add this to your `Cargo.toml` to enable all three native dependencies:
 
 ```toml
 [dependencies]
-dtlvnative = { version = "1.2.6", features = ["usearch", "llama"] }
+dtlvnative = { version = "1.2.7", features = ["usearch", "llama"] }
 ```
 
 | Feature | Interface |
@@ -37,7 +37,7 @@ dtlvnative = { version = "1.2.6", features = ["usearch", "llama"] }
 | `llama` | CPU embeddings, tokenization, text generation, summarization, and vision/OCR |
 | `full` | All three interfaces |
 
-For storage alone, use `dtlvnative = "1.2.6"`. Each feature also works with
+For storage alone, use `dtlvnative = "1.2.7"`. Each feature also works with
 `default-features = false`, allowing vector or model operations without storage.
 
 Rust native binaries are available for these targets:
@@ -115,6 +115,28 @@ bash script/build-macos-libomp "$LIBOMP_PREFIX"
 script/build-macos
 script/test-rust
 ```
+
+## Keyed EAV projection (unreleased)
+
+Use `dtlv_eav_projector_seek(iter, eid)` to read the selected attributes of
+one entity. The C and JavaCPP APIs accept a 64-bit entity ID. Create the
+projector once for a read-only EAV cursor and sorted, distinct attribute IDs.
+Use raw EAV keys and values with bytewise duplicate ordering. DLMDB page
+prefix compression is supported. Each attribute contributes its first value,
+so callers must establish cardinality-one semantics.
+
+| Result | Meaning |
+| --- | --- |
+| `DTLV_TRUE` | All requested values are available in attribute order. |
+| `DTLV_FALSE` | The entity lacks a requested attribute. |
+| `MDB_NOTFOUND` | The entity is absent. |
+
+Propagate other return codes as errors. Only consume values on `DTLV_TRUE`.
+The descriptors borrow storage until the next cursor move, projector
+destruction or transaction end. After a hit, `dtlv_eav_projector_next`
+advances to the following entity, even if the hit was incomplete. After a
+miss it restarts at the first entity. Destroy the projector before closing
+the cursor. Run `make -C src test-eav-projection` to check both access modes.
 
 ## Prepared LMDB copies (unreleased)
 
