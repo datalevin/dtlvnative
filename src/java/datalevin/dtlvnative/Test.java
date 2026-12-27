@@ -226,6 +226,7 @@ public class Test {
             pass("Passed prepared LMDB copy tests.");
         });
         runTest("ordered key batches", Test::testKeyBatch);
+        runTest("keyed EAV projection", Test::testEavProjection);
         runTest("counted/prefix LMDB", Test::testLMDBCountedPrefix);
         runTest("rank-based list sample iterator", Test::testRankSampleIterator);
         runTest("key rank sample iterator", Test::testKeyRankSampleIterator);
@@ -234,6 +235,67 @@ public class Test {
         runTest("list value iterator bounds", Test::testListValIteratorBounds);
 
         pass("Passed LMDB tests.");
+    }
+
+    static void testEavProjection() {
+        long eid = 0x0102030405060708L;
+        DTLV.MDB_env env = new DTLV.MDB_env();
+        expect(DTLV.mdb_env_create(env) == 0, "EAV environment");
+        try (IntPointer dbi = new IntPointer(1);
+             IntPointer aids = new IntPointer(2, 257);
+             BytePointer id = new BytePointer(8);
+             BytePointer data = new BytePointer(5);
+             DTLV.MDB_val key = new DTLV.MDB_val();
+             DTLV.MDB_val values = new DTLV.MDB_val(2);
+             PointerPointer<Pointer> out = new PointerPointer<>(1)) {
+            expect(DTLV.mdb_env_set_mapsize(env, 16L << 20) == 0, "EAV size");
+            expect(DTLV.mdb_env_open(env, (String) null,
+                    DTLV.MDB_INMEMORY, 0600) == 0, "EAV open");
+            DTLV.MDB_txn txn = new DTLV.MDB_txn();
+            expect(DTLV.mdb_txn_begin(env, null, 0, txn) == 0, "EAV writer");
+            expect(DTLV.mdb_dbi_open(txn, (String) null,
+                    DTLV.MDB_DUPSORT, dbi) == 0, "EAV database");
+            id.asByteBuffer().order(ByteOrder.BIG_ENDIAN).putLong(eid);
+            key.mv_size(8).mv_data(id);
+            values.mv_size(5).mv_data(data);
+            for (int aid : new int[] {2, 3, 257}) {
+                data.asByteBuffer().order(ByteOrder.BIG_ENDIAN)
+                    .putInt(aid).put((byte) aid);
+                expect(DTLV.mdb_put(txn, dbi.get(), key, values, 0) == 0,
+                       "EAV insert");
+            }
+            expect(DTLV.mdb_txn_commit(txn) == 0, "EAV commit");
+            expect(DTLV.mdb_txn_begin(env, null, DTLV.MDB_RDONLY, txn) == 0,
+                   "EAV reader");
+            try {
+                DTLV.MDB_cursor cur = new DTLV.MDB_cursor();
+                expect(DTLV.mdb_cursor_open(txn, dbi.get(), cur) == 0,
+                       "EAV cursor");
+                try {
+                    expect(DTLV.dtlv_eav_projector_create(
+                        out, cur, key, values, aids, 2) == 0, "EAV projector");
+                    Pointer iter = out.get();
+                    try {
+                        expect(DTLV.dtlv_eav_projector_seek(iter, 8)
+                                == DTLV.MDB_NOTFOUND, "Truncated entity ID");
+                        expect(DTLV.dtlv_eav_projector_seek(iter, eid)
+                                == DTLV.DTLV_TRUE, "Missing projection");
+                        expect(new BytePointer(values.mv_data()).get(4) == 2
+                                && new BytePointer(values.position(1).mv_data())
+                                    .get(4) == 1, "Wrong projected values");
+                    } finally {
+                        DTLV.dtlv_eav_projector_destroy(iter);
+                    }
+                } finally {
+                    DTLV.mdb_cursor_close(cur);
+                }
+            } finally {
+                DTLV.mdb_txn_abort(txn);
+            }
+        } finally {
+            DTLV.mdb_env_close(env);
+        }
+        pass("Passed keyed EAV projection.");
     }
 
     static void testKeyBatch() {

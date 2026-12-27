@@ -1004,6 +1004,7 @@ int dtlv_eav_project_next(MDB_cursor *cur, MDB_val *key, MDB_val *values,
 struct dtlv_eav_projector {
   MDB_cursor *cur;
   MDB_val *key;
+  unsigned char entity[8];
   MDB_val *values;
   MDB_dup_projector *projection;
   unsigned char *present;
@@ -1061,13 +1062,11 @@ done:
   return rc;
 }
 
-int dtlv_eav_projector_next(dtlv_eav_projector *iter) {
-  if (!iter) return EINVAL;
-  /* Position without requesting the first duplicate's decoded payload. */
-  int rc = mdb_cursor_get(iter->cur, iter->key, NULL,
-                         iter->first ? MDB_FIRST : MDB_NEXT_NODUP);
-  iter->first = 0;
+static int dtlv_eav_project_at(dtlv_eav_projector *iter, MDB_cursor_op op) {
+  /* Position without decoding the first duplicate's payload. */
+  int rc = mdb_cursor_get(iter->cur, iter->key, NULL, op);
   if (rc != MDB_SUCCESS) return rc;
+  iter->first = 0;
   if (iter->key->mv_size != 8) return MDB_BAD_VALSIZE;
   rc = mdb_cursor_project_dup(iter->cur, iter->projection,
                               iter->values, iter->present);
@@ -1075,6 +1074,23 @@ int dtlv_eav_projector_next(dtlv_eav_projector *iter) {
   for (int i = 0; i < iter->count; i++)
     if (!iter->present[i]) return DTLV_FALSE;
   return DTLV_TRUE;
+}
+
+int dtlv_eav_projector_next(dtlv_eav_projector *iter) {
+  if (!iter) return EINVAL;
+  return dtlv_eav_project_at(iter, iter->first ? MDB_FIRST : MDB_NEXT_NODUP);
+}
+
+int dtlv_eav_projector_seek(dtlv_eav_projector *iter, uint64_t eid) {
+  if (!iter) return EINVAL;
+  /* MDB_SET can leave the key pointing at the input. Keep it alive until
+   * the next move, just like a key borrowed from a sequential scan. */
+  for (int i = 7; i >= 0; i--, eid >>= 8)
+    iter->entity[i] = (unsigned char)eid;
+  iter->key->mv_size = sizeof(iter->entity);
+  iter->key->mv_data = iter->entity;
+  iter->first = 1;
+  return dtlv_eav_project_at(iter, MDB_SET);
 }
 
 struct dtlv_list_rank_sample_iter {

@@ -3649,6 +3649,10 @@ public class DTLV extends datalevin.dtlvnative.DTLVConfig {
     public static native int dtlv_eav_projector_next(
             @Cast("dtlv_eav_projector*") Pointer iter);
 
+    /** Project one exact entity. Only DTLV_TRUE makes the values readable. */
+    public static native int dtlv_eav_projector_seek(
+            @Cast("dtlv_eav_projector*") Pointer iter, @Cast("uint64_t") long eid);
+
     public static native void dtlv_eav_projector_destroy(
             @Cast("dtlv_eav_projector*") Pointer iter);
 

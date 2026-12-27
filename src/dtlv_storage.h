@@ -294,6 +294,12 @@ extern "C" {
                                 const int32_t *aids, int count);
   /** Return DTLV_TRUE for complete, DTLV_FALSE for incomplete, MDB_NOTFOUND at EOF. */
   int dtlv_eav_projector_next(dtlv_eav_projector *iter);
+  /** Project one exact entity ID, encoded internally as a big-endian key.
+   * Return DTLV_TRUE for a complete row, DTLV_FALSE for missing attributes,
+   * MDB_NOTFOUND for a missing key, or an LMDB/errno error. Only read the
+   * values on DTLV_TRUE. The next sequential advance follows a found key
+   * (including incomplete rows) or starts at the first key after a miss. */
+  int dtlv_eav_projector_seek(dtlv_eav_projector *iter, uint64_t eid);
   void dtlv_eav_projector_destroy(dtlv_eav_projector *iter);
 
   typedef struct dtlv_list_key_range_full_val_iter
