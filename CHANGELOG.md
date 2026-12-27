@@ -1,6 +1,6 @@
 # Change Log
 
-## 1.2.7
+## 1.2.8
 ### Added
 - `dtlv_eav_projector_seek` binding to project selected attributes for an entity
   in one JNI call.
