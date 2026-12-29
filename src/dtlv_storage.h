@@ -32,7 +32,7 @@ extern "C" {
   int dtlv_column_reduce(int n, const double *x, const double *y,
                          double lo, double hi, double limit,
                          const double *factor, double *sum,
-                         const uint8_t *small, const uint16_t *wide,
+                         const uint8_t *codes8, const uint16_t *codes16,
                          const uint8_t *mask, int capacity);
 
   /* Compact matching row offsets in order, or just count if rows is NULL. */

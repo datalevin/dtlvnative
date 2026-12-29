@@ -251,19 +251,19 @@ static void test_columns(void) {
   const double x[] = {0.0, 0.5, 1.0, 0.25, 1.0, NAN};
   const double y[] = {1, 2, 3, 4, 5, 0};
   double sum = 3;
-  const uint8_t small[] = {0, 1, 0, 1, 0, 1};
-  const uint16_t wide[] = {0, 257, 0, 257, 0, 257};
+  const uint8_t codes8[] = {0, 1, 0, 1, 0, 1};
+  const uint16_t codes16[] = {0, 257, 0, 257, 0, 257};
   uint8_t mask[258] = {1};
   assert(dtlv_column_reduce(6, x, y, 0, 1, 4, NULL, NULL,
                             NULL, NULL, NULL, 0) == 4);
   assert(dtlv_column_reduce(6, x, y, 0, 1, 4, y, &sum,
-                            small, NULL, mask, 2) == 2);
+                            codes8, NULL, mask, 2) == 2);
   assert(sum == 6);
   assert(dtlv_column_reduce(6, x, y, 0, 1, 4, y, &sum,
-                            NULL, wide, mask, 258) == 2);
+                            NULL, codes16, mask, 258) == 2);
   assert(sum == 9);
   assert(dtlv_column_reduce(6, x, y, 0, 1, 4, y, &sum,
-                            NULL, wide, mask, 2) == -1);
+                            NULL, codes16, mask, 2) == -1);
   assert(sum == 9);
   const double a[] = {1.0 + 0x1p-27}, b[] = {1.0 - 0x1p-27};
   sum = -1;

@@ -11,13 +11,13 @@ __attribute__((optimize("fp-contract=off")))
 int dtlv_column_reduce(int n, const double *x, const double *y,
                        double lo, double hi, double limit,
                        const double *factor, double *sum,
-                       const uint8_t *small, const uint16_t *wide,
+                       const uint8_t *codes8, const uint16_t *codes16,
                        const uint8_t *mask, int capacity) {
 #if defined(__clang__)
 #pragma clang fp contract(off)
 #endif
   if (n < 0 || n > 4096 || !x || !y || (!!factor != !!sum)) return -1;
-  if (mask && ((!small && !wide) || capacity <= 0)) return -1;
+  if (mask && ((!codes8 && !codes16) || capacity <= 0)) return -1;
   int count = 0;
   /* Inclusive comparisons in the row VM consider NaNs ties. */
 #define PASS(i) (!((x[i] < lo) | (x[i] > hi)) & (y[i] < limit))
@@ -28,7 +28,7 @@ int dtlv_column_reduce(int n, const double *x, const double *y,
     for (int i = 0; i < n; i++) {
       int keep = PASS(i);
       if (mask) {
-        int code = small ? small[i] : wide[i];
+        int code = codes8 ? codes8[i] : codes16[i];
         if (code >= capacity) return -1;
         keep &= mask[code];
       }
