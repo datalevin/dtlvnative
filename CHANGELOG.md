@@ -1,6 +1,6 @@
 # Change Log
 
-## 1.2.9
+## 1.2.10
 ### Added
 - `dtlv_eav_projector_batch` reads selected numeric attributes for a batch
   of entities into typed columns in one JNI call.
@@ -13,7 +13,15 @@
 - Updated DLMDB to `ded43f0` for faster projection of inline EAV duplicates.
   Existing databases require no migration.
 - SHA-256 checksums for the rebuilt Rust native archives are available in
-  [SHA256SUMS](https://github.com/datalevin/dtlvnative/releases/download/1.2.9/SHA256SUMS).
+  [SHA256SUMS](https://github.com/datalevin/dtlvnative/releases/download/1.2.10/SHA256SUMS).
+
+### Fixed
+- Avoid a Windows SDK macro collision in the column reduction declaration
+  when compiling the JavaCPP bindings.
+
+## 1.2.9
+- Only the Linux x86-64 JVM package was published before the Windows
+  build failed. Use 1.2.10 for all platforms.
 
 ## 1.2.8
 ### Added

@@ -1,4 +1,4 @@
-(def version "1.2.9")
+(def version "1.2.10")
 
 (defproject org.clojars.huahaiy/dtlvnative-windows-x86_64 version
   :description "Native dependency of Datalevin database on Windows"
