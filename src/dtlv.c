@@ -4,6 +4,75 @@
 #include <stdint.h>
 #include "dtlv_storage.h"
 
+/* Match the JVM's two roundings for a multiply followed by an add. */
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+int dtlv_column_reduce(int n, const double *x, const double *y,
+                       double lo, double hi, double limit,
+                       const double *factor, double *sum,
+                       const uint8_t *small, const uint16_t *wide,
+                       const uint8_t *mask, int capacity) {
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
+  if (n < 0 || n > 4096 || !x || !y || (!!factor != !!sum)) return -1;
+  if (mask && ((!small && !wide) || capacity <= 0)) return -1;
+  int count = 0;
+  /* Inclusive comparisons in the row VM consider NaNs ties. */
+#define PASS(i) (!((x[i] < lo) | (x[i] > hi)) & (y[i] < limit))
+  if (!mask && !sum) {
+    for (int i = 0; i < n; i++) count += PASS(i);
+  } else {
+    double total = sum ? *sum : 0.0;
+    for (int i = 0; i < n; i++) {
+      int keep = PASS(i);
+      if (mask) {
+        int code = small ? small[i] : wide[i];
+        if (code >= capacity) return -1;
+        keep &= mask[code];
+      }
+      if (keep) {
+        count++;
+        if (sum) total += x[i] * factor[i];
+      }
+    }
+    if (sum) *sum = total;
+  }
+#undef PASS
+  return count;
+}
+
+int dtlv_column_member(int n, const int64_t *ids, int64_t first,
+                       const uint64_t *words, int length, int32_t *rows) {
+  if (n < 0 || n > 4096 || !ids || !words || length < 0) return -1;
+  int count = 0;
+  for (int i = 0; i < n; i++) {
+    uint64_t k = (uint64_t)ids[i] - (uint64_t)first;
+    if (rows) rows[count] = i;
+    if ((k >> 6) < (uint64_t)length)
+      count += (words[k >> 6] >> (k & 63)) & 1;
+  }
+  return count;
+}
+
+int dtlv_column_intersection(const uint64_t *a, const uint64_t *b,
+                             int start, int n) {
+  if (!a || !b || start < 0 || n < 0 || n > 4096) return -1;
+  a += start;
+  b += start;
+  int count = 0;
+  for (int i = 0; i < n; i++) {
+    uint64_t word = a[i] & b[i];
+#if defined(__GNUC__) || defined(__clang__)
+    count += __builtin_popcountll(word);
+#else
+    for (; word; word &= word - 1) count++;
+#endif
+  }
+  return count;
+}
+
 void val_in(MDB_val *this, MDB_val *other) {
   this->mv_size = other->mv_size;
   this->mv_data = other->mv_data;

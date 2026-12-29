@@ -1,5 +1,6 @@
 #include "dtlv_storage.h"
 #include <assert.h>
+#include <math.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -246,7 +247,45 @@ static void cleanup(const char *directory) {
   assert(!unlink(path));
 }
 
+static void test_columns(void) {
+  const double x[] = {0.0, 0.5, 1.0, 0.25, 1.0, NAN};
+  const double y[] = {1, 2, 3, 4, 5, 0};
+  double sum = 3;
+  const uint8_t small[] = {0, 1, 0, 1, 0, 1};
+  const uint16_t wide[] = {0, 257, 0, 257, 0, 257};
+  uint8_t mask[258] = {1};
+  assert(dtlv_column_reduce(6, x, y, 0, 1, 4, NULL, NULL,
+                            NULL, NULL, NULL, 0) == 4);
+  assert(dtlv_column_reduce(6, x, y, 0, 1, 4, y, &sum,
+                            small, NULL, mask, 2) == 2);
+  assert(sum == 6);
+  assert(dtlv_column_reduce(6, x, y, 0, 1, 4, y, &sum,
+                            NULL, wide, mask, 258) == 2);
+  assert(sum == 9);
+  assert(dtlv_column_reduce(6, x, y, 0, 1, 4, y, &sum,
+                            NULL, wide, mask, 2) == -1);
+  assert(sum == 9);
+  const double a[] = {1.0 + 0x1p-27}, b[] = {1.0 - 0x1p-27};
+  sum = -1;
+  assert(dtlv_column_reduce(1, a, b, 0, 2, 2, b, &sum,
+                            NULL, NULL, NULL, 0) == 1);
+  assert(sum == 0); /* A contracted multiply-add would leave a residual. */
+
+  const int64_t ids[] = {INT64_MIN, 6, 7, 70, 71, INT64_MAX, 7};
+  const uint64_t bits[] = {UINT64_C(1) << 63 | 1, 1};
+  const uint64_t other[] = {UINT64_MAX, 2};
+  int32_t rows[7];
+  assert(dtlv_column_member(7, ids, 7, bits, 2, rows) == 4);
+  assert(rows[0] == 2 && rows[1] == 3 && rows[2] == 4 && rows[3] == 6);
+  assert(dtlv_column_member(7, ids, 7, bits, 2, NULL) == 4);
+  assert(dtlv_column_member(4097, ids, 7, bits, 2, NULL) == -1);
+  assert(dtlv_column_intersection(bits, other, 0, 2) == 2);
+  assert(dtlv_column_intersection(bits, other, 1, 1) == 0);
+  assert(dtlv_column_intersection(bits, other, -1, 1) == -1);
+}
+
 int main(void) {
+  test_columns();
   char directory[] = "/tmp/dtlv-eav-projection-XXXXXX";
   assert(mkdtemp(directory));
   for (int compressed = 0; compressed <= 1; compressed++) {

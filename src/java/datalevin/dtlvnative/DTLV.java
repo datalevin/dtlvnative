@@ -3643,6 +3643,27 @@ public class DTLV extends datalevin.dtlvnative.DTLVConfig {
     public static native void dtlv_list_key_range_full_val_iter_destroy(
             dtlv_list_key_range_full_val_iter iter);
 
+    /** Borrow validated arrays for one bounded, nonblocking column block. */
+    @CriticalRegion @NoException
+    public static native int dtlv_column_reduce(
+            int n, @Const double[] x, @Const double[] y,
+            double lo, double hi, double limit, @Const double[] factor,
+            double[] sum, @Cast("const uint8_t*") byte[] small,
+            @Cast("const uint16_t*") short[] wide,
+            @Cast("const uint8_t*") boolean[] mask, int capacity);
+
+    @CriticalRegion @NoException
+    public static native int dtlv_column_member(
+            int n, @Cast("const int64_t*") long[] ids,
+            @Cast("int64_t") long first,
+            @Cast("const uint64_t*") long[] words, int length,
+            @Cast("int32_t*") int[] rows);
+
+    @CriticalRegion @NoException
+    public static native int dtlv_column_intersection(
+            @Cast("const uint64_t*") long[] a,
+            @Cast("const uint64_t*") long[] b, int start, int n);
+
     /** Borrow projected cardinality-one EAV values until the cursor moves. */
     public static native int dtlv_eav_project_next(
             MDB_cursor cur, MDB_val key, MDB_val values,

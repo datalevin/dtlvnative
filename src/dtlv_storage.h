@@ -23,6 +23,26 @@
 extern "C" {
 #endif
 
+  /*
+   * Borrow one block of at most 4096 rows (or words). No allocations,
+   * waiting, or pointers retained. Array lengths are checked by the caller.
+   * Count lo <= x <= hi and y < limit, optionally summing x * factor
+   * into sum[0]. If present, unsigned dictionary codes index the mask.
+   */
+  int dtlv_column_reduce(int n, const double *x, const double *y,
+                         double lo, double hi, double limit,
+                         const double *factor, double *sum,
+                         const uint8_t *small, const uint16_t *wide,
+                         const uint8_t *mask, int capacity);
+
+  /* Compact matching row offsets in order, or just count if rows is NULL. */
+  int dtlv_column_member(int n, const int64_t *ids, int64_t first,
+                         const uint64_t *words, int length, int32_t *rows);
+
+  /* Count the intersection of two already dense bitmaps. */
+  int dtlv_column_intersection(const uint64_t *a, const uint64_t *b,
+                               int start, int n);
+
   /* Older bundled DLMDB revisions can still apply the same deletion. */
   static inline int dtlv_del_with_hint(MDB_txn *txn, MDB_dbi dbi,
                                        MDB_val *key, MDB_val *data,
