@@ -27,7 +27,7 @@ Add this to your `Cargo.toml` to enable all three native dependencies:
 
 ```toml
 [dependencies]
-dtlvnative = { version = "1.2.8", features = ["usearch", "llama"] }
+dtlvnative = { version = "1.2.9", features = ["usearch", "llama"] }
 ```
 
 | Feature | Interface |
@@ -37,7 +37,7 @@ dtlvnative = { version = "1.2.8", features = ["usearch", "llama"] }
 | `llama` | CPU embeddings, tokenization, text generation, summarization, and vision/OCR |
 | `full` | All three interfaces |
 
-For storage alone, use `dtlvnative = "1.2.8"`. Each feature also works with
+For storage alone, use `dtlvnative = "1.2.9"`. Each feature also works with
 `default-features = false`, allowing vector or model operations without storage.
 
 Rust native binaries are available for these targets:
@@ -116,7 +116,7 @@ script/build-macos
 script/test-rust
 ```
 
-## Keyed EAV projection (unreleased)
+## Keyed EAV projection
 
 Use `dtlv_eav_projector_seek(iter, eid)` to read the selected attributes of
 one entity. The C and JavaCPP APIs accept a 64-bit entity ID. Create the
@@ -138,7 +138,7 @@ advances to the following entity, even if the hit was incomplete. After a
 miss it restarts at the first entity. Destroy the projector before closing
 the cursor. Run `make -C src test-eav-projection` to check both access modes.
 
-## Numeric EAV batches (unreleased)
+## Numeric EAV batches
 
 `dtlv_eav_projector_batch` advances a selective projector by at most
 `capacity` entities. A negative end means unbounded. Otherwise the end
@@ -157,7 +157,7 @@ It has an unsupported encoding and is excluded from the prefix. Discard
 the buffer on errors. The projection test above covers compressed and
 uncompressed pages.
 
-## Prepared LMDB copies (unreleased)
+## Prepared LMDB copies
 
 The C API exposes a single-use copy snapshot, also available through JavaCPP's
 opaque `DTLV.MDB_copy` and matching native methods:

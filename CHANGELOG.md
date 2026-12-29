@@ -1,5 +1,20 @@
 # Change Log
 
+## 1.2.9
+### Added
+- `dtlv_eav_projector_batch` reads selected numeric attributes for a batch
+  of entities into typed columns in one JNI call.
+- `dtlv_ave_batch_next` reads packed entity IDs for forward AVE range scans
+  and individual posting lists.
+- New C and JavaCPP operations count filtered rows, sum products, select
+  matching row offsets and count intersections of dense bitmaps.
+
+### Improved
+- Updated DLMDB to `ded43f0` for faster projection of inline EAV duplicates.
+  Existing databases require no migration.
+- SHA-256 checksums for the rebuilt Rust native archives are available in
+  [SHA256SUMS](https://github.com/datalevin/dtlvnative/releases/download/1.2.9/SHA256SUMS).
+
 ## 1.2.8
 ### Added
 - `dtlv_eav_projector_seek` binding to project selected attributes for an entity
