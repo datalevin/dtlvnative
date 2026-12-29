@@ -28,4 +28,4 @@ diff --git a/src/llama-context.cpp b/src/llama-context.cpp
 +#include <cstdlib>
  #include <cstring>
  #include <limits>
- #include <stdexcept>
+ #include <set>

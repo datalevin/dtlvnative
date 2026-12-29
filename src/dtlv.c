@@ -37,6 +37,11 @@ struct dtlv_key_iter {
   MDB_val *start_key;
   MDB_val *end_key;
   int started;
+  unsigned char ave_checked;
+  unsigned char ave_exact;
+  unsigned char ave_done;
+  unsigned char ave_scalar;
+  mdb_size_t ave_remaining;
 };
 
 int dtlv_key_iter_create(dtlv_key_iter **iter, MDB_cursor *cur,
@@ -150,6 +155,56 @@ int key_init_k(dtlv_key_iter *iter) {
 int dtlv_key_iter_has_next(dtlv_key_iter *iter) {
   if (iter->started == DTLV_TRUE) return key_advance(iter);
   return key_init_k(iter);
+}
+
+int dtlv_ave_batch_next(dtlv_key_iter *iter, MDB_val *seek) {
+  if (!iter || !iter->key || !iter->val || iter->forward != DTLV_TRUE)
+    return EINVAL;
+
+  if (seek && (iter->start_key || iter->end_key)) return EINVAL;
+  if (!iter->ave_checked) {
+    unsigned int flags;
+    int rc = mdb_dbi_flags(iter->txn, iter->dbi, &flags);
+    if (rc) return rc;
+    if (!(flags & MDB_DUPFIXED)) return MDB_INCOMPATIBLE;
+    iter->ave_checked = 1;
+  }
+
+  int rc;
+  if (seek || !iter->ave_remaining) {
+    if (seek) {
+      iter->ave_exact = 1;
+      iter->ave_remaining = 0;
+      *iter->key = *seek;
+      rc = key_check(iter, MDB_SET_KEY);
+    } else {
+      if (iter->ave_exact || iter->ave_done) return DTLV_FALSE;
+      rc = dtlv_key_iter_has_next(iter);
+      if (rc == DTLV_FALSE) iter->ave_done = 1;
+    }
+    if (rc != DTLV_TRUE) return rc;
+    rc = mdb_cursor_count(iter->cur, &iter->ave_remaining);
+    if (rc) return rc;
+    // DUPFIXED does not specify the width. Inspect the first value, since
+    // a packed page cannot distinguish a 16-byte value from two IDs.
+    iter->ave_scalar = iter->val->mv_size != sizeof(uint64_t);
+    if (!iter->ave_scalar && iter->ave_remaining > 1)
+      rc = mdb_cursor_get(iter->cur, iter->key, iter->val, MDB_GET_MULTIPLE);
+  } else {
+    rc = mdb_cursor_get(iter->cur, iter->key, iter->val,
+                        iter->ave_scalar ? MDB_NEXT_DUP : MDB_NEXT_MULTIPLE);
+  }
+  if (rc) return rc;
+  if (iter->ave_scalar) {
+    --iter->ave_remaining;
+    return MDB_SUCCESS;
+  }
+  size_t bytes = iter->val->mv_size;
+  if (!bytes || bytes % sizeof(uint64_t) ||
+      bytes / sizeof(uint64_t) > iter->ave_remaining)
+    return MDB_BAD_VALSIZE;
+  iter->ave_remaining -= bytes / sizeof(uint64_t);
+  return DTLV_TRUE;
 }
 
 void dtlv_key_iter_destroy(dtlv_key_iter *iter) {
@@ -1079,6 +1134,51 @@ static int dtlv_eav_project_at(dtlv_eav_projector *iter, MDB_cursor_op op) {
 int dtlv_eav_projector_next(dtlv_eav_projector *iter) {
   if (!iter) return EINVAL;
   return dtlv_eav_project_at(iter, iter->first ? MDB_FIRST : MDB_NEXT_NODUP);
+}
+
+/* Both entity IDs and inline AVG payloads are stored big-endian. */
+static uint64_t dtlv_eav_be64(const unsigned char *p) {
+  uint64_t x = 0;
+  for (int i = 0; i < 8; i++) x = (x << 8) | p[i];
+  return x;
+}
+
+int dtlv_eav_projector_batch(dtlv_eav_projector *iter, int64_t end,
+                             uint64_t doubles, int capacity,
+                             uint64_t *out, int words) {
+  if (!iter || !out || iter->count > 64 || capacity <= 0 || words <= 0 ||
+      capacity > (words - 1) / (iter->count + 1)) return EINVAL;
+
+  uint64_t *ids = out + 1;
+  *out = 0;
+  for (int i = 0; i < capacity; i++) {
+    int rc = dtlv_eav_projector_next(iter);
+    if (rc != DTLV_TRUE && rc != DTLV_FALSE) return rc;
+    uint64_t id = dtlv_eav_be64(iter->key->mv_data);
+    if (end >= 0 && id >= (uint64_t)end) return MDB_NOTFOUND;
+    if (rc == DTLV_FALSE) continue;
+
+    int row = (int)*out;
+    ids[row] = id;
+    for (int j = 0; j < iter->count; j++) {
+      const MDB_val *value = &iter->values[j];
+      const unsigned char *p = value->mv_data;
+      /* AVG: aid, type, payload, separator, non-giant marker. */
+      if (value->mv_size != 15 || p[13] != 0 || p[14] != 1)
+        return DTLV_FALSE;
+      uint64_t x = dtlv_eav_be64(p + 5);
+      if ((doubles >> j) & 1) {
+        if (p[4] != 0xf6) return DTLV_FALSE;
+        const uint64_t sign = UINT64_C(1) << 63;
+        x = (x & sign) ? x ^ sign : ~x;
+      } else if (p[4] != 0xc0 && p[4] != 0xc1 && p[4] != 0xf8) {
+        return DTLV_FALSE;
+      }
+      ids[(j + 1) * capacity + row] = x;
+    }
+    *out = row + 1;
+  }
+  return DTLV_TRUE;
 }
 
 int dtlv_eav_projector_seek(dtlv_eav_projector *iter, uint64_t eid) {

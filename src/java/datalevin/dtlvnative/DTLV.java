@@ -3363,6 +3363,13 @@ public class DTLV extends datalevin.dtlvnative.DTLVConfig {
     public static native int dtlv_key_iter_has_next(dtlv_key_iter iter);
 
     /**
+     * A non-null key starts a new exact posting. DTLV_TRUE borrows a page
+     * of IDs, MDB_SUCCESS one other value, and DTLV_FALSE ends iteration.
+     */
+    public static native int dtlv_ave_batch_next(dtlv_key_iter iter,
+                                                 MDB_val seek);
+
+    /**
      * A function to release memory of the iterator.
      *
      * @param iter The iterator handle.
@@ -3648,6 +3655,13 @@ public class DTLV extends datalevin.dtlvnative.DTLVConfig {
 
     public static native int dtlv_eav_projector_next(
             @Cast("dtlv_eav_projector*") Pointer iter);
+
+    /** See dtlv_storage.h for column layout and partial batch statuses. */
+    public static native int dtlv_eav_projector_batch(
+            @Cast("dtlv_eav_projector*") Pointer iter,
+            @Cast("int64_t") long end, @Cast("uint64_t") long doubles,
+            int capacity,
+            @Cast("uint64_t*") LongPointer out, int words);
 
     /** Project one exact entity. Only DTLV_TRUE makes the values readable. */
     public static native int dtlv_eav_projector_seek(

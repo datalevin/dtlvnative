@@ -69,6 +69,19 @@ extern "C" {
   int dtlv_key_iter_has_next(dtlv_key_iter *iter);
 
   /**
+   * Read one packed page of big-endian 8-byte IDs on a forward DUPFIXED
+   * key iterator. Use a read transaction. Do not mix with key iteration.
+   * With NULL seek, scan the configured key range. A non-NULL seek on an
+   * unbounded iterator starts a single posting, discarding any unread IDs.
+   * After seeking, NULL continues only that posting until another seek.
+   * DTLV_TRUE returns a packed page of IDs. For other duplicate widths,
+   * MDB_SUCCESS returns one unsplit value. In both cases the key and value
+   * are borrowed until the next cursor move. DTLV_FALSE means exhausted
+   * or missing. Other results are errors.
+   */
+  int dtlv_ave_batch_next(dtlv_key_iter *iter, MDB_val *seek);
+
+  /**
    * A function to release memory of the iterator.
    *
    * @param iter The iterator handle.
@@ -294,6 +307,18 @@ extern "C" {
                                 const int32_t *aids, int count);
   /** Return DTLV_TRUE for complete, DTLV_FALSE for incomplete, MDB_NOTFOUND at EOF. */
   int dtlv_eav_projector_next(dtlv_eav_projector *iter);
+  /** Visit at most capacity entities below end (negative for unbounded).
+   * Bit j in doubles requests an inline double, otherwise a long or ref.
+   * Up to 64 attributes. Supply 1 + (count + 1) * capacity aligned words.
+   * out[0] is the complete row count, followed by native-order columns
+   * (ID first, then attributes in projector order) with stride capacity.
+   * DTLV_TRUE means continue, even for zero rows. MDB_NOTFOUND ends the
+   * range. DTLV_FALSE leaves an unsupported complete row borrowed for
+   * scalar decoding. Consume the output prefix on all three statuses.
+   * Discard output on any other error. */
+  int dtlv_eav_projector_batch(dtlv_eav_projector *iter, int64_t end,
+                               uint64_t doubles, int capacity,
+                               uint64_t *out, int words);
   /** Project one exact entity ID, encoded internally as a big-endian key.
    * Return DTLV_TRUE for a complete row, DTLV_FALSE for missing attributes,
    * MDB_NOTFOUND for a missing key, or an LMDB/errno error. Only read the

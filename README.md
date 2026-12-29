@@ -138,6 +138,25 @@ advances to the following entity, even if the hit was incomplete. After a
 miss it restarts at the first entity. Destroy the projector before closing
 the cursor. Run `make -C src test-eav-projection` to check both access modes.
 
+## Numeric EAV batches (unreleased)
+
+`dtlv_eav_projector_batch` advances a selective projector by at most
+`capacity` entities. A negative end means unbounded. Otherwise the end
+entity is exclusive. Each bit in `doubles` identifies a projected double
+column. Other columns accept inline longs and references.
+
+Provide at least `1 + capacity * (1 + attribute_count)` native 64-bit
+words. The first word gives the number of complete rows. The remaining
+words contain the ID column followed by the attribute columns, each with
+stride `capacity`. Double columns contain IEEE 754 bits.
+
+Consume the complete prefix for all three normal statuses. Continue on
+`DTLV_TRUE` even when no rows qualified. Stop on `MDB_NOTFOUND`. On
+`DTLV_FALSE`, decode the current borrowed row before advancing again.
+It has an unsupported encoding and is excluded from the prefix. Discard
+the buffer on errors. The projection test above covers compressed and
+uncompressed pages.
+
 ## Prepared LMDB copies (unreleased)
 
 The C API exposes a single-use copy snapshot, also available through JavaCPP's
