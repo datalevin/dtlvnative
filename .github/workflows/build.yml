@@ -74,13 +74,6 @@ jobs:
           path: target/text-models
           key: ${{ runner.os }}-${{ matrix.platform }}-rust-models-${{ hashFiles('src/rust/model-fixtures.json') }}
 
-      - name: Install Lein (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          curl -O https://raw.githubusercontent.com/technomancy/leiningen/stable/bin/lein
-          chmod a+x lein
-          sudo mv lein /usr/local/bin/
-
       - name: Install Lein (Windows)
         if: runner.os == 'Windows'
         run: |
@@ -184,68 +177,6 @@ jobs:
             lein deploy clojars
           fi
 
-      # Linux x86_64 build
-      - name: Build Linux x86_64
-        if: matrix.platform == 'linux-x86_64'
-        run: |
-          export CC=/usr/bin/gcc-12
-          export CXX=/usr/bin/g++-12
-
-          sudo apt-get update
-          sudo apt-get install -y gcc-12 g++-12
-
-          mkdir -p linux-x86_64/resources/datalevin/dtlvnative/linux-x86_64
-          mkdir -p src/java/datalevin/dtlvnative/linux-x86_64
-
-          script/build
-          cp src/*.so linux-x86_64/resources/datalevin/dtlvnative/linux-x86_64
-
-          cd linux-x86_64
-          lein deps
-
-          cd ../src/java
-          java -jar ~/.m2/repository/org/bytedeco/javacpp/1.5.13/javacpp-1.5.13.jar datalevin/dtlvnative/DTLV.java
-
-          cd ../..
-          cp src/java/datalevin/dtlvnative/linux-x86_64/*.so linux-x86_64/resources/datalevin/dtlvnative/linux-x86_64/
-
-          cd linux-x86_64
-          lein run
-          if [ "${{ github.event_name }}" = "release" ]; then
-            lein deploy clojars
-          fi
-
-      # Linux ARM64 build
-      - name: Build Linux ARM64
-        if: matrix.platform == 'linux-arm64'
-        run: |
-          export CC=/usr/bin/gcc-12
-          export CXX=/usr/bin/g++-12
-
-          sudo apt-get update
-          sudo apt-get install -y gcc-12 g++-12 cmake
-
-          mkdir -p src/java/datalevin/dtlvnative/linux-arm64
-          mkdir -p linux-arm64/resources/datalevin/dtlvnative/linux-arm64
-
-          script/build
-          cp src/*.so linux-arm64/resources/datalevin/dtlvnative/linux-arm64/
-
-          cd linux-arm64
-          lein deps
-
-          cd ../src/java
-          java -jar ~/.m2/repository/org/bytedeco/javacpp/1.5.13/javacpp-1.5.13.jar datalevin/dtlvnative/DTLV.java
-
-          cd ../..
-          cp src/java/datalevin/dtlvnative/linux-arm64/*.so linux-arm64/resources/datalevin/dtlvnative/linux-arm64/
-
-          cd linux-arm64
-          lein run
-          if [ "${{ github.event_name }}" = "release" ]; then
-            lein deploy clojars
-          fi
-
       # Windows x86_64 build
       - name: Build Windows x86_64
         if: matrix.platform == 'windows-x86_64'
@@ -268,10 +199,58 @@ jobs:
           if errorlevel 1 exit /b %errorlevel%
           if "%GITHUB_EVENT_NAME%"=="release" call ..\lein.bat deploy clojars
 
-  # Publication runs once, after every platform in the existing matrix passes.
+  # Keep the JNI release separate from the Rust toolchain and model jobs.
+  linux-jar:
+    runs-on: ${{ matrix.os }}
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: x86_64
+            platform: linux-x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+            platform: linux-arm64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: actions/cache@v6
+        with:
+          path: target/embedding-models
+          key: linux-jar-${{ matrix.arch }}-multilingual-e5-small-q8_0-v1
+      - name: Install Linux build tools
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/technomancy/leiningen/stable/bin/lein -o /usr/local/bin/lein
+          chmod +x /usr/local/bin/lein
+          echo /opt/python/cp312-cp312/bin >> "$GITHUB_PATH"
+      - name: Build and test Linux JNI libraries
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
+          LEIN_ROOT: "1"
+        run: script/build-linux-jar
+      - name: Deploy Linux JAR
+        if: github.event_name == 'release'
+        working-directory: ${{ matrix.platform }}
+        env:
+          LEIN_ROOT: "1"
+          CLOJARS_USERNAME: ${{ secrets.CLOJARS_USERNAME }}
+          CLOJARS_PASSWORD: ${{ secrets.CLOJARS_PASSWORD }}
+        run: lein deploy clojars
+
+  # Publication runs once, after every platform passes.
   publish-rust:
     if: github.event_name == 'release'
-    needs: build
+    needs: [build, linux-jar]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

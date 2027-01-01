@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Run inside the architecture's manylinux_2_28 image with JDK 21 and Lein.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+case "$(uname -m)" in
+  x86_64) platform=linux-x86_64 ;;
+  aarch64) platform=linux-arm64 ;;
+  *) echo "Unsupported Linux architecture" >&2; exit 1 ;;
+esac
+if [[ "$(getconf GNU_LIBC_VERSION)" != "glibc 2.28" ]]; then
+  echo "Build Linux release libraries in manylinux_2_28" >&2
+  exit 1
+fi
+
+dir=datalevin/dtlvnative/$platform
+out=$platform/resources/$dir
+mkdir -p "src/java/$dir" "$out"
+script/build
+cp src/libdtlv.so src/libgomp.so "$out/"
+classpath=$(cd "$platform" && lein classpath)
+(
+  cd src/java
+  java -cp "$classpath" org.bytedeco.javacpp.tools.Builder \
+    datalevin/dtlvnative/DTLV.java
+)
+cp "src/java/$dir/libjniDTLV.so" "$out/"
+
+# Include libraries that the JavaCPP smoke test might find on the host.
+for library in "$out"/*.so; do
+  versions=$(LC_ALL=C readelf --wide --version-info "$library" |
+    awk '/Name: GLIBC_/ {sub(/.*Name: GLIBC_/, ""); print $1}' |
+    sort -Vu)
+  minimum=$(tail -n1 <<<"$versions")
+  echo "$library requires glibc $minimum"
+  [[ "$minimum" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+  printf '%s\n' "$minimum" 2.28 | sort -VC
+done
+cd "$platform"
+lein run
+lein jar

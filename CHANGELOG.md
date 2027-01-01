@@ -1,5 +1,13 @@
 # Change Log
 
+## 1.2.11
+### Fixed
+- Build Linux x86-64 and ARM64 JavaCPP libraries and their bundled OpenMP
+  runtime on glibc 2.28 so native bindings can run on that baseline.
+- Preserve the Linux library's `$ORIGIN` search path when linking.
+- SHA-256 checksums for the rebuilt Rust native archives are available in
+  [SHA256SUMS](https://github.com/datalevin/dtlvnative/releases/download/1.2.11/SHA256SUMS).
+
 ## 1.2.10
 ### Added
 - `dtlv_eav_projector_batch` reads selected numeric attributes for a batch

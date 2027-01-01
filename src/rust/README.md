@@ -11,13 +11,13 @@ Add the following to your `Cargo.toml` to enable storage, vectors, and models:
 
 ```toml
 [dependencies]
-dtlvnative = { version = "1.2.10", features = ["usearch", "llama"] }
+dtlvnative = { version = "1.2.11", features = ["usearch", "llama"] }
 ```
 
-For storage alone, use `dtlvnative = "1.2.10"`.
+For storage alone, use `dtlvnative = "1.2.11"`.
 
 The crates use prebuilt native libraries downloaded from
-[GitHub releases](https://github.com/datalevin/dtlvnative/releases/tag/1.2.10).
+[GitHub releases](https://github.com/datalevin/dtlvnative/releases/tag/1.2.11).
 Only the libraries for your enabled features are downloaded, and their SHA-256
 checksums are verified. You need Rust, its platform linker, and `curl` for the
 initial HTTPS download. Native C/C++ compilation, CMake, and libclang are
@@ -37,7 +37,7 @@ to use vector search without storage:
 
 ```toml
 [dependencies]
-dtlvnative = { version = "1.2.10", default-features = false, features = ["usearch"] }
+dtlvnative = { version = "1.2.11", default-features = false, features = ["usearch"] }
 ```
 
 Disabling all features avoids native downloads and linkage.
